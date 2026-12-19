@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ManifestService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-package-search</a> &gt; <a href="index.source.html" class="el_package">com.example.loansearch.service</a> &gt; <span class="el_source">ManifestService.java</span></div><h1>ManifestService.java</h1><pre class="source lang-java linenums">package com.example.loansearch.service;
+
+import com.example.loansearch.config.LoanSearchProperties;
+import com.example.loansearch.exception.ManifestException;
+import com.example.loansearch.model.PackageManifest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.concurrent.TimeUnit;
+
+/** Serves the package manifest, transparently re-reading it whenever the file on disk changes. */
+@Service
+public class ManifestService {
+
+    private static final long MISSING_STAMP = -1L;
+
+    private final ObjectMapper mapper;
+    private final ManifestValidator validator;
+    private final Path manifestPath;
+    private PackageManifest cached;
+    private FileTime loadedAt;
+
+<span class="fc" id="L28">    public ManifestService(LoanSearchProperties properties, ManifestValidator validator, ObjectMapper mapper) {</span>
+<span class="fc" id="L29">        this.manifestPath = properties.packageManifest().toAbsolutePath().normalize();</span>
+<span class="fc" id="L30">        this.validator = validator;</span>
+<span class="fc" id="L31">        this.mapper = mapper;</span>
+<span class="fc" id="L32">    }</span>
+
+    public synchronized PackageManifest get() {
+<span class="fc" id="L35">        FileTime modified = lastModified();</span>
+<span class="fc bfc" id="L36" title="All 4 branches covered.">        if (cached == null || !modified.equals(loadedAt)) {</span>
+            // Assigned only after validation succeeds, so an invalid edit is rejected on every request.
+<span class="fc" id="L38">            cached = load();</span>
+<span class="fc" id="L39">            loadedAt = modified;</span>
+        }
+<span class="fc" id="L41">        return cached;</span>
+    }
+
+    /** Changes whenever the manifest is rewritten; lets other components detect stale derived data. */
+    public long manifestStamp() {
+        try {
+<span class="fc" id="L47">            return Files.getLastModifiedTime(manifestPath).to(TimeUnit.NANOSECONDS) ^ Files.size(manifestPath);</span>
+<span class="fc" id="L48">        } catch (IOException e) {</span>
+<span class="fc" id="L49">            return MISSING_STAMP;</span>
+        }
+    }
+
+    /** Relative paths in the manifest are relative to the manifest's own directory. */
+    public Path resolve(String value) {
+<span class="fc" id="L55">        Path path = Path.of(value);</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        return (path.isAbsolute() ? path : manifestPath.getParent().resolve(path)).normalize();</span>
+    }
+
+    private FileTime lastModified() {
+        try {
+<span class="fc" id="L61">            return Files.getLastModifiedTime(manifestPath);</span>
+<span class="fc" id="L62">        } catch (NoSuchFileException e) {</span>
+<span class="fc" id="L63">            throw new ManifestException(&quot;Package manifest not found: &quot; + manifestPath, e);</span>
+<span class="nc" id="L64">        } catch (IOException e) {</span>
+<span class="nc" id="L65">            throw new ManifestException(&quot;Unable to read package manifest: &quot; + e.getMessage(), e);</span>
+        }
+    }
+
+    private PackageManifest load() {
+<span class="fc" id="L70">        PackageManifest manifest = readJson();</span>
+<span class="fc" id="L71">        validator.validate(manifest);</span>
+<span class="fc" id="L72">        return manifest;</span>
+    }
+
+    private PackageManifest readJson() {
+        try {
+<span class="fc" id="L77">            return mapper.readValue(manifestPath.toFile(), PackageManifest.class);</span>
+<span class="fc" id="L78">        } catch (IOException e) {</span>
+<span class="fc" id="L79">            throw new ManifestException(&quot;Unable to load package.json: &quot; + e.getMessage(), e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

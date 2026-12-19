@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SearchIndexManager.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-package-search</a> &gt; <a href="index.source.html" class="el_package">com.example.loansearch.index</a> &gt; <span class="el_source">SearchIndexManager.java</span></div><h1>SearchIndexManager.java</h1><pre class="source lang-java linenums">package com.example.loansearch.index;
+
+import com.example.loansearch.exception.SearchIndexException;
+import com.example.loansearch.model.PackageManifest;
+import com.example.loansearch.repository.FileVersion;
+import com.example.loansearch.repository.PackageFileRepository;
+import com.example.loansearch.service.ManifestService;
+import jakarta.annotation.PreDestroy;
+import org.apache.lucene.analysis.Analyzer;
+import org.apache.lucene.document.Document;
+import org.apache.lucene.index.DirectoryReader;
+import org.apache.lucene.index.IndexWriter;
+import org.apache.lucene.index.IndexWriterConfig;
+import org.apache.lucene.index.IndexWriterConfig.OpenMode;
+import org.apache.lucene.search.IndexSearcher;
+import org.apache.lucene.store.ByteBuffersDirectory;
+import org.apache.lucene.store.Directory;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+
+/**
+ * Owns the in-memory Lucene index of the OCR pages and keeps it in step with the OCR file and the manifest.
+ *
+ * &lt;p&gt;Concurrency: searches run under the read lock, so they proceed in parallel and never see a reader that is
+ * being closed. A rebuild takes the write lock, and re-checks staleness once it has it so that concurrent callers
+ * trigger a single rebuild.
+ */
+@Component
+public class SearchIndexManager {
+
+    /** What the index was built from; any difference means the index is stale. */
+<span class="fc" id="L40">    private record SourceStamp(FileVersion ocr, long manifest) {</span>
+    }
+
+    @FunctionalInterface
+    public interface SearcherAction&lt;T&gt; {
+        T apply(IndexSearcher searcher) throws IOException;
+    }
+
+    private final ManifestService manifests;
+    private final PackageFileRepository files;
+    private final Analyzer analyzer;
+<span class="fc" id="L51">    private final Directory directory = new ByteBuffersDirectory();</span>
+<span class="fc" id="L52">    private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();</span>
+    private DirectoryReader reader;
+    private SourceStamp indexedFrom;
+<span class="fc" id="L55">    private volatile IndexState state = IndexState.notBuilt();</span>
+
+<span class="fc" id="L57">    public SearchIndexManager(ManifestService manifests, PackageFileRepository files, Analyzer analyzer) {</span>
+<span class="fc" id="L58">        this.manifests = manifests;</span>
+<span class="fc" id="L59">        this.files = files;</span>
+<span class="fc" id="L60">        this.analyzer = analyzer;</span>
+<span class="fc" id="L61">    }</span>
+
+    public IndexState state() {
+<span class="fc" id="L64">        return state;</span>
+    }
+
+    /** Makes the index current, rebuilding it only if the OCR file or the manifest changed since the last build. */
+    public IndexRefresh refresh() {
+<span class="fc" id="L69">        PackageManifest manifest = manifests.get();</span>
+<span class="fc" id="L70">        Path ocrFile = manifests.resolve(manifest.ocrFile());</span>
+<span class="fc" id="L71">        return files.versionOf(ocrFile)</span>
+<span class="fc" id="L72">                .map(version -&gt; refreshFrom(manifest, ocrFile, new SourceStamp(version, manifests.manifestStamp())))</span>
+<span class="fc" id="L73">                .orElseGet(this::discardForMissingOcr);</span>
+    }
+
+    /** Runs {@code action} against the current index, or returns empty when no usable index exists. */
+    public &lt;T&gt; Optional&lt;T&gt; read(SearcherAction&lt;T&gt; action) {
+<span class="fc" id="L78">        lock.readLock().lock();</span>
+        try {
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            if (reader == null) {</span>
+<span class="fc" id="L81">                return Optional.empty();</span>
+            }
+<span class="fc" id="L83">            return Optional.ofNullable(action.apply(new IndexSearcher(reader)));</span>
+<span class="fc" id="L84">        } catch (IOException e) {</span>
+<span class="fc" id="L85">            throw new SearchIndexException(&quot;Search failed&quot;, e);</span>
+        } finally {
+<span class="fc" id="L87">            lock.readLock().unlock();</span>
+        }
+    }
+
+    @PreDestroy
+    void close() {
+<span class="fc" id="L93">        lock.writeLock().lock();</span>
+        try {
+<span class="fc" id="L95">            discardReader();</span>
+<span class="fc" id="L96">            closeQuietly(directory);</span>
+        } finally {
+<span class="fc" id="L98">            lock.writeLock().unlock();</span>
+        }
+<span class="fc" id="L100">    }</span>
+
+    private IndexRefresh refreshFrom(PackageManifest manifest, Path ocrFile, SourceStamp stamp) {
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (isCurrent(stamp)) {</span>
+<span class="fc" id="L104">            return IndexRefresh.unchanged(state);</span>
+        }
+<span class="fc" id="L106">        lock.writeLock().lock();</span>
+        try {
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">            return isCurrent(stamp) ? IndexRefresh.unchanged(state) : rebuild(manifest, ocrFile, stamp);</span>
+        } finally {
+<span class="fc" id="L110">            lock.writeLock().unlock();</span>
+        }
+    }
+
+    private boolean isCurrent(SourceStamp stamp) {
+<span class="fc" id="L115">        lock.readLock().lock();</span>
+        try {
+<span class="fc bfc" id="L117" title="All 4 branches covered.">            return reader != null &amp;&amp; stamp.equals(indexedFrom);</span>
+        } finally {
+<span class="fc" id="L119">            lock.readLock().unlock();</span>
+        }
+    }
+
+    private IndexRefresh rebuild(PackageManifest manifest, Path ocrFile, SourceStamp stamp) {
+<span class="fc" id="L124">        long startedNanos = System.nanoTime();</span>
+        try {
+<span class="fc" id="L126">            DirectoryReader next = buildReader(manifest, ocrFile);</span>
+<span class="fc" id="L127">            DirectoryReader previous = reader;</span>
+<span class="fc" id="L128">            reader = next;</span>
+<span class="fc" id="L129">            indexedFrom = stamp;</span>
+<span class="fc" id="L130">            closeQuietly(previous);</span>
+<span class="fc" id="L131">            state = IndexState.ready(next.numDocs(), millisSince(startedNanos));</span>
+<span class="fc" id="L132">            return IndexRefresh.rebuilt(state);</span>
+<span class="fc" id="L133">        } catch (IOException | UncheckedIOException e) {</span>
+<span class="fc" id="L134">            discardReader();</span>
+<span class="fc" id="L135">            state = IndexState.failed(Objects.toString(e.getMessage(), e.getClass().getSimpleName()));</span>
+<span class="fc" id="L136">            throw new SearchIndexException(&quot;Index build failed&quot;, e);</span>
+        }
+    }
+
+    private DirectoryReader buildReader(PackageManifest manifest, Path ocrFile) throws IOException {
+<span class="fc" id="L141">        List&lt;String&gt; pages = files.readOcrPages(ocrFile)</span>
+<span class="fc" id="L142">                .orElseThrow(() -&gt; new NoSuchFileException(ocrFile.toString()));</span>
+<span class="fc" id="L143">        var config = new IndexWriterConfig(analyzer).setOpenMode(OpenMode.CREATE);</span>
+<span class="fc" id="L144">        try (var writer = new IndexWriter(directory, config)) {</span>
+<span class="fc" id="L145">            addPages(writer, manifest, pages);</span>
+<span class="fc" id="L146">            writer.commit();</span>
+        }
+<span class="fc" id="L148">        return DirectoryReader.open(directory);</span>
+    }
+
+    private void addPages(IndexWriter writer, PackageManifest manifest, List&lt;String&gt; pages) throws IOException {
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        for (int i = 0; i &lt; pages.size(); i++) {</span>
+<span class="fc" id="L153">            String text = pages.get(i);</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">            if (!text.isBlank()) {</span>
+<span class="fc" id="L155">                writer.addDocument(toDocument(manifest, i + 1, text));</span>
+            }
+        }
+<span class="fc" id="L158">    }</span>
+
+    private Document toDocument(PackageManifest manifest, int pageNumber, String text) {
+<span class="fc" id="L161">        return manifest.documentForPage(pageNumber)</span>
+<span class="fc" id="L162">                .map(owner -&gt; PageDocuments.classified(pageNumber, text, owner))</span>
+<span class="fc" id="L163">                .orElseGet(() -&gt; PageDocuments.unclassified(pageNumber, text));</span>
+    }
+
+    private IndexRefresh discardForMissingOcr() {
+<span class="fc" id="L167">        lock.writeLock().lock();</span>
+        try {
+<span class="fc" id="L169">            discardReader();</span>
+<span class="fc" id="L170">            state = IndexState.ocrMissing();</span>
+<span class="fc" id="L171">            return IndexRefresh.unchanged(state);</span>
+        } finally {
+<span class="fc" id="L173">            lock.writeLock().unlock();</span>
+        }
+    }
+
+    // Dropping the stamp too guarantees the next refresh rebuilds, even if the file comes back byte-identical.
+    private void discardReader() {
+<span class="fc" id="L179">        closeQuietly(reader);</span>
+<span class="fc" id="L180">        reader = null;</span>
+<span class="fc" id="L181">        indexedFrom = null;</span>
+<span class="fc" id="L182">    }</span>
+
+    // Releasing a stale reader or directory must never mask the real outcome of the operation in progress.
+    private static void closeQuietly(AutoCloseable resource) {
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        if (resource == null) {</span>
+<span class="fc" id="L187">            return;</span>
+        }
+        try {
+<span class="fc" id="L190">            resource.close();</span>
+<span class="nc" id="L191">        } catch (Exception ignored) {</span>
+            // intentionally ignored
+<span class="fc" id="L193">        }</span>
+<span class="fc" id="L194">    }</span>
+
+    private static long millisSince(long startedNanos) {
+<span class="fc" id="L197">        return (System.nanoTime() - startedNanos) / 1_000_000;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SearchService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-package-search</a> &gt; <a href="index.source.html" class="el_package">com.example.loansearch.service</a> &gt; <span class="el_source">SearchService.java</span></div><h1>SearchService.java</h1><pre class="source lang-java linenums">package com.example.loansearch.service;
+
+import com.example.loansearch.index.IndexFields;
+import com.example.loansearch.index.IndexRefresh;
+import com.example.loansearch.index.IndexState;
+import com.example.loansearch.index.SearchIndexManager;
+import com.example.loansearch.index.SearchQueryParser;
+import org.apache.lucene.document.Document;
+import org.apache.lucene.index.StoredFields;
+import org.apache.lucene.search.IndexSearcher;
+import org.apache.lucene.search.Query;
+import org.apache.lucene.search.ScoreDoc;
+import org.apache.lucene.search.TopDocs;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Runs full-text queries over the indexed pages and shapes the hits into ranked, paged results. */
+@Service
+public class SearchService {
+
+    /** Lucene only has to rank this many hits; anything deeper is unreachable through paging. */
+    private static final int MAX_RESULT_WINDOW = 10_000;
+    private static final double SCORE_PRECISION = 1000.0;
+
+    private final SearchIndexManager index;
+    private final SearchQueryParser queryParser;
+    private final SnippetExtractor snippets;
+
+<span class="fc" id="L32">    public SearchService(SearchIndexManager index, SearchQueryParser queryParser, SnippetExtractor snippets) {</span>
+<span class="fc" id="L33">        this.index = index;</span>
+<span class="fc" id="L34">        this.queryParser = queryParser;</span>
+<span class="fc" id="L35">        this.snippets = snippets;</span>
+<span class="fc" id="L36">    }</span>
+
+    public SearchResult search(String query, int page, int size) {
+<span class="fc" id="L39">        long startedNanos = System.nanoTime();</span>
+<span class="fc" id="L40">        IndexRefresh refresh = index.refresh();</span>
+<span class="fc" id="L41">        return index.read(searcher -&gt; execute(searcher, query, page, size, refresh, startedNanos))</span>
+<span class="fc" id="L42">                .orElseGet(() -&gt; SearchResult.withoutIndex(query, page, size, refresh.state().status(),</span>
+<span class="fc" id="L43">                        timings(refresh, 0, 0, startedNanos)));</span>
+    }
+
+    public IndexState status() {
+<span class="fc" id="L47">        return index.state();</span>
+    }
+
+    private SearchResult execute(IndexSearcher searcher, String query, int page, int size,
+                                 IndexRefresh refresh, long startedNanos) throws IOException {
+<span class="fc" id="L52">        long parseStarted = System.nanoTime();</span>
+<span class="fc" id="L53">        Query parsed = queryParser.parse(query);</span>
+<span class="fc" id="L54">        long parseMillis = millisSince(parseStarted);</span>
+
+<span class="fc" id="L56">        long searchStarted = System.nanoTime();</span>
+<span class="fc" id="L57">        int totalHits = searcher.count(parsed);</span>
+<span class="fc" id="L58">        TopDocs top = searcher.search(parsed, resultWindow(page, size));</span>
+<span class="fc" id="L59">        long searchMillis = millisSince(searchStarted);</span>
+
+<span class="fc" id="L61">        List&lt;SearchHit&gt; hits = hitsOnPage(searcher, top, query, page, size);</span>
+<span class="fc" id="L62">        return new SearchResult(query, totalHits, page, size, hits, refresh.state().status(),</span>
+<span class="fc" id="L63">                timings(refresh, parseMillis, searchMillis, startedNanos));</span>
+    }
+
+    private List&lt;SearchHit&gt; hitsOnPage(IndexSearcher searcher, TopDocs top, String query, int page, int size)
+            throws IOException {
+<span class="fc" id="L68">        ScoreDoc[] ranked = top.scoreDocs;</span>
+<span class="fc" id="L69">        int from = (int) Math.min((long) page * size, ranked.length);</span>
+<span class="fc" id="L70">        int to = Math.min(from + size, ranked.length);</span>
+<span class="fc" id="L71">        StoredFields stored = searcher.storedFields();</span>
+<span class="fc" id="L72">        List&lt;SearchHit&gt; hits = new ArrayList&lt;&gt;(to - from);</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        for (int i = from; i &lt; to; i++) {</span>
+<span class="fc" id="L74">            hits.add(toHit(stored.document(ranked[i].doc), ranked[i].score, query));</span>
+        }
+<span class="fc" id="L76">        return hits;</span>
+    }
+
+    private SearchHit toHit(Document document, float score, String query) {
+<span class="fc" id="L80">        return new SearchHit(</span>
+<span class="fc" id="L81">                Integer.parseInt(document.get(IndexFields.PAGE)),</span>
+<span class="fc" id="L82">                document.get(IndexFields.DOCUMENT_ID),</span>
+<span class="fc" id="L83">                document.get(IndexFields.DOCUMENT_TITLE),</span>
+<span class="fc" id="L84">                document.get(IndexFields.DOCUMENT_TYPE),</span>
+<span class="fc" id="L85">                document.get(IndexFields.VERSION),</span>
+<span class="fc" id="L86">                Math.round(score * SCORE_PRECISION) / SCORE_PRECISION,</span>
+<span class="fc" id="L87">                snippets.extract(document.get(IndexFields.CONTENT), query));</span>
+    }
+
+    private static int resultWindow(int page, int size) {
+<span class="fc" id="L91">        long needed = ((long) page + 1) * size;</span>
+<span class="fc" id="L92">        return (int) Math.min(MAX_RESULT_WINDOW, Math.max(1, needed));</span>
+    }
+
+    private static SearchTimings timings(IndexRefresh refresh, long parseMillis, long searchMillis, long startedNanos) {
+<span class="fc" id="L96">        return new SearchTimings(refresh.buildMillisForThisCall(), parseMillis, searchMillis, millisSince(startedNanos));</span>
+    }
+
+    private static long millisSince(long startedNanos) {
+<span class="fc" id="L100">        return (System.nanoTime() - startedNanos) / 1_000_000;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

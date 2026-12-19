@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SearchRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-package-search</a> &gt; <a href="index.source.html" class="el_package">com.example.loansearch.api.dto</a> &gt; <span class="el_source">SearchRequest.java</span></div><h1>SearchRequest.java</h1><pre class="source lang-java linenums">package com.example.loansearch.api.dto;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+
+/** 
+ * Query-string parameters of {@code GET /api/search}. {@code page} is zero-based. 
+ * Omitted paging values fall * back to the defaults, so clients may send just {@code q}.
+ */
+public record SearchRequest(
+        @NotBlank(message = &quot;q is required&quot;) String q,
+        @Min(value = 0, message = &quot;page must be &gt;= 0&quot;) Integer page,
+        @Min(value = 1, message = &quot;size must be between 1 and 100&quot;)
+        @Max(value = 100, message = &quot;size must be between 1 and 100&quot;) Integer size) {
+
+    public static final int DEFAULT_PAGE = 0;
+    public static final int DEFAULT_SIZE = 20;
+
+<span class="fc" id="L20">    public SearchRequest {</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        page = page == null ? DEFAULT_PAGE : page;</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        size = size == null ? DEFAULT_SIZE : size;</span>
+<span class="fc" id="L23">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

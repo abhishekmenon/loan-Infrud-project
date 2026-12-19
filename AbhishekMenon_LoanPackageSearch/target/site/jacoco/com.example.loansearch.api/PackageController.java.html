@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PackageController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-package-search</a> &gt; <a href="index.source.html" class="el_package">com.example.loansearch.api</a> &gt; <span class="el_source">PackageController.java</span></div><h1>PackageController.java</h1><pre class="source lang-java linenums">package com.example.loansearch.api;
+
+import com.example.loansearch.api.dto.IndexStatusResponse;
+import com.example.loansearch.api.dto.PackageResponse;
+import com.example.loansearch.api.dto.PageResponse;
+import com.example.loansearch.api.dto.SearchRequest;
+import com.example.loansearch.api.dto.SearchResponse;
+import com.example.loansearch.service.PackageService;
+import com.example.loansearch.service.SearchService;
+import jakarta.validation.Valid;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** HTTP surface only: routing, request validation and mapping to response DTOs. */
+@RestController
+@RequestMapping(&quot;/api&quot;)
+public class PackageController {
+
+    private static final String PDF_FILENAME = &quot;loan-package.pdf&quot;;
+
+    private final PackageService packages;
+    private final SearchService search;
+
+<span class="fc" id="L32">    public PackageController(PackageService packages, SearchService search) {</span>
+<span class="fc" id="L33">        this.packages = packages;</span>
+<span class="fc" id="L34">        this.search = search;</span>
+<span class="fc" id="L35">    }</span>
+
+    @GetMapping(&quot;/package&quot;)
+    public PackageResponse packageInfo() {
+<span class="fc" id="L39">        return PackageResponse.from(packages.summary());</span>
+    }
+
+    @GetMapping(&quot;/search&quot;)
+    public SearchResponse search(@Valid SearchRequest request) {
+<span class="fc" id="L44">        return SearchResponse.from(search.search(request.q(), request.page(), request.size()));</span>
+    }
+
+    @GetMapping(&quot;/page/{page}&quot;)
+    public PageResponse page(@PathVariable int page) {
+<span class="fc" id="L49">        return PageResponse.from(packages.page(page));</span>
+    }
+
+    @GetMapping(&quot;/status&quot;)
+    public IndexStatusResponse status() {
+<span class="fc" id="L54">        return IndexStatusResponse.from(search.status());</span>
+    }
+
+    @GetMapping(&quot;/package/pdf&quot;)
+    public ResponseEntity&lt;Resource&gt; pdf() {
+<span class="fc" id="L59">        return ResponseEntity.ok()</span>
+<span class="fc" id="L60">                .contentType(MediaType.APPLICATION_PDF)</span>
+<span class="fc" id="L61">                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(PDF_FILENAME).build().toString())</span>
+<span class="fc" id="L62">                .body(new FileSystemResource(packages.pdf()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

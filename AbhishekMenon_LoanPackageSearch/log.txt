@@ -1,0 +1,290 @@
+# AI Usage Log — Loan Package Search
+
+**Provenance:** The model name and historical command outcomes below are recorded from the original session and are not independently verified by this file; raw terminal logs were not included. The current workspace was separately verified on 2026-12-07: `mvn test` on JDK 21 passed 212 tests with zero failures or errors. Per-class Surefire reports are under `target/surefire-reports/`. This current run does not verify earlier command claims.
+
+**Model recorded by the original author:** `deepseek-v4-flash` (self-reported; not independently verified).
+
+**Prompt 1 — Analyse the package_seed20260911_layout () file and report facts only.**
+"I need to design a package manifest (package.json) for a loan package. Read Java_Loan_Package_Assignment_v2.md
+first. The package_seed20260911_layout () text is in data/loan-package-package_seed20260911_layout ().txt: 560 pages separated by the form-feed character (\f); the
+last split is an empty slot after the final \f and is not a page. Do NOT read the whole file into this chat.
+Write and RUN a Python script that prints, for every page position 1..560, one line: page number, BLANK or the
+character count, and the first meaningful line of text (first line longer than 3 characters, whitespace
+collapsed, cut at 90 characters). Then print a second table for evidence of document boundaries, with the page
+number for each: pages whose text contains 'Page 1 of' (a footer restarting); pages containing 'Doc. LN-'
+followed by a Version and Effective Date; pages containing 'Disclosure N of M' or 'Redisclosed'; runs of
+consecutive blank pages (start-end). Do not classify anything yet and do not write package.json. Report only
+facts you printed."
+
+**What the tool did:** Read the assignment markdown to understand the task (build a Spring Boot service with a
+browser UI to search the full text of a 560-page loan package). Wrote and executed a Python script
+(`analyze_pages.py`) that splits the package_seed20260911_layout () file on the form-feed character, drops the trailing empty slot, and
+prints two tables. Table 1 is a 560-line per-page summary (page number, BLANK or character count, and the first
+meaningful line). Table 2 is the document-boundary evidence: 55 pages contain a "Page 1 of" footer restart; 7
+pages contain a "Doc. LN-" header with a Version and Effective Date; 5 pages contain "Disclosure N of M"; 4
+pages contain "Redisclosed"; and there are 28 runs of consecutive blank pages (e.g. 274–333, 453–462, 552–557).
+The assistant also spot-checked the raw bytes of several reported-blank pages and confirmed they are genuinely
+blank (a single newline each), and confirmed pages 558–560 are real content so the trailing-slot drop was
+correct. No classification was performed and no package.json was written, as instructed.
+
+---
+
+**Prompt 2 — Draft package.json from the page profile and boundary markers.**
+"now using the above output (page profile and boundary markers), draft package.json for the app. Do not invent
+facts; if the evidence is weak, say so. Format: {packageId, loanNumber, borrower, lender, package_seed20260911_layout ()File, pdfFile,
+documents:[{id,title,type,startPage,endPage,version,status}]}. Use packageId 'sample-loan-1234567890',
+loanNumber '1234567890', borrower 'John Doe', lender 'ABC Mortgage Company', package_seed20260911_layout ()File
+'data/loan-package-package_seed20260911_layout ().txt', pdfFile 'data/loan-package.pdf'. Take borrower/lender/loan number from the page
+text where they appear. Rules: 1) Page numbers are POSITIONS in the file; blank pages count, never renumber or
+compact. 2) Ranges must cover pages 1-560 with no gap and no overlap. 3) A document starts where a page begins
+with a form title or a footer restarts at 'Page 1 of N'. 4) Repeated copies of one form are separate documents
+only if the text says they are separate versions; otherwise group them as one document with version 'Multiple
+versions' and status 'Superseded copies'. 5) Where the package_seed20260911_layout () is blank or too noisy to find boundaries, group the
+run into ONE document and flag it. 6) id lowercase kebab-case, unique; type a short category; version the
+'Version x.y' from a Doc. LN- header if present, otherwise '1.0'; status one of Current, Original, Updated
+copy, Supporting, Confidential or Superseded copies. 7) Titles must come from the page text, not general
+knowledge. Output (a) the complete package.json and (b) a table of every boundary you are not sure about."
+
+**What the tool did:** Extracted per-page footer numbers ("Page X of Y"), Doc. LN- version headers, and first
+lines for every non-blank page to identify document boundaries. Verified the borrower ("John Doe", 312
+occurrences), lender ("ABC Mortgage Company", 299), and loan number ("1234567890", 355) from the page text.
+The original summary reported 48 documents, but the current `package.json` contains 40. This log does not
+record when or why that count changed, so 48 should not be treated as the final count. The current manifest
+covers pages 1–560. The original prompt paths in Prompts 1 and 2 are also not the current path: the manifest
+uses `ocrFile: "data/package_seed20260911_layout ().txt"`. The quoted prompts are retained as originally
+recorded; use the current manifest path when running the application. The original summary also reported that
+the versions came from the seven Doc. LN- headers and that an uncertainty table was produced; those historical
+claims have not been independently verified here.
+
+---
+
+**Prompt 3 — Exception hierarchy, config, repository, and manifest service.**
+"Using the standing instructions, create the following in package com.example.loansearch. 1) package exception
+- a sealed hierarchy: public abstract sealed class LoanSearchException extends RuntimeException, with protected
+constructors (String) and (String, Throwable), permitting exactly InvalidRequestException,
+InvalidSearchQueryException, ManifestException, ResourceNotFoundException, SearchIndexException. Each subtype
+is public final with the specified constructors. Javadoc one-liners for each, plus a class comment explaining
+WHY it is sealed (so the global handler can use an exhaustive switch and a new subtype forces a decision on its
+HTTP mapping). 2) config.SearchConfig - @Configuration with one @Bean method Analyzer searchAnalyzer() returning
+new StandardAnalyzer(). Comment: indexing and query parsing must tokenise identically, so they share it. 3)
+repository.PackageFileRepository (@Repository). The ONLY class that touches package_seed20260911_layout ()/PDF files: readpackage_seed20260911_layout ()Pages(Path)
+(empty if not a regular file or vanishes; read UTF-8; split on '\f' with limit -1; drop a trailing blank
+element; return List.copyOf; other IOException -> UncheckedIOException), versionOf(Path) -> Optional<FileVersion>,
+findFile(Path) -> Optional<Path>. 4) service.ManifestService (@Service, constructor injection of
+LoanSearchProperties, ManifestValidator, Jackson ObjectMapper). Serves the manifest and re-reads it whenever
+the file changes: synchronized get(), manifestStamp() (lastModified in NANOSECONDS XOR file size, -1L on
+IOException), resolve(String). Assign cache and timestamp only AFTER parsing AND validation succeeded. Do not
+put business rules in the repository and no file access anywhere else. Methods under 25 lines."
+
+**What the tool did:** Created the sealed exception hierarchy in `com.example.loansearch.exception`:
+`LoanSearchException` (abstract sealed, protected constructors, `permits` exactly the five subtypes) plus the
+five `public final` subtypes with the exact requested constructors and one-line Javadoc.
+The class comment
+explains the sealing rationale (exhaustive switch in the global handler; a new subtype forces a compile-time
+decision on its HTTP mapping). Created `config.SearchConfig` as a `@Configuration` with a single `@Bean
+Analyzer searchAnalyzer()` returning `new StandardAnalyzer()`, with the shared-tokenisation comment. Created
+`repository.PackageFileRepository` as the only class touching package_seed20260911_layout ()/PDF files, implementing `readpackage_seed20260911_layout ()Pages`
+(empty for non-regular/vanished files, UTF-8 read, split on form-feed with limit -1, trailing blank dropped,
+middle blanks kept, `List.copyOf`, other IO wrapped in `UncheckedIOException`), `versionOf`, and `findFile`.
+Created `service.ManifestService` with constructor injection, `manifestPath` absolute+normalized, a
+`synchronized get()` that reloads when the stamp changes and assigns cache+stamp only after parse+validate
+succeed (with the required comment), `manifestStamp()` returning lastModified-nanos XOR size or `MISSING_STAMP`
+(-1L), and `resolve()` handling absolute vs relative paths. Also added the missing `ManifestException` import
+to the pre-existing `ManifestValidator`. `mvn compile` and `mvn test` both pass.
+
+---
+
+**Prompt 4 — Lucene index field constants and page-document builders.**
+"Using the standing instructions, in package com.example.loansearch.index create: 1) public final class
+IndexFields (private constructor) with public String constants: PAGE='page', PAGE_NUMBER='pageNumber',
+CONTENT='content', DOCUMENT_ID='documentId', DOCUMENT_TITLE='documentTitle', DOCUMENT_TYPE='documentType',
+VERSION='version'. 2) public final class PageDocuments (private constructor) that builds the Lucene Document
+for ONE package_seed20260911_layout () page, tagged with the manifest document that owns it: package-private constants UNCLASSIFIED_ID,
+UNCLASSIFIED_TITLE, UNCLASSIFIED_TYPE, UNCLASSIFIED_VERSION; public static Document classified(int, String,
+DocumentEntry); public static Document unclassified(int, String) (comment: pages outside every manifest range
+stay searchable instead of being silently dropped); both delegate to one private builder that adds StringField
+PAGE (stored), IntPoint PAGE_NUMBER, TextField CONTENT (stored), and StoredField DOCUMENT_ID, DOCUMENT_TITLE,
+DOCUMENT_TYPE, VERSION. Lucene version is 9.12. Do not create any other class."
+
+**What the tool did:** Created `index.IndexFields` (final, private constructor, the seven public String
+constants) and `index.PageDocuments` (final, private constructor, the four package-private UNCLASSIFIED_*
+constants, and `classified(...)`/`unclassified(...)` that both delegate to a private `base(...)` builder adding
+the StringField PAGE, IntPoint PAGE_NUMBER, TextField CONTENT, and the four StoredFields). The unclassified
+Javadoc notes that pages outside every manifest range stay searchable instead of being silently dropped. The
+assistant discovered that `Document.Builder` does not exist in Lucene 9.12, so the shared builder uses a plain
+`Document` with `add(...)` calls. `mvn compile` passes.
+
+---
+
+**Prompt 5 — Implement SearchIndexManager satisfying seven invariants.**
+"Below condition should be fulfilled and needs provide the code in this class [SearchIndexManager]: 1. Stale =
+a value, not a hash. SourceStamp(FileVersion, manifestStamp) is compared with equals, so there are no
+collisions; it changes if the package_seed20260911_layout () file or the manifest changes (document ranges are baked into each indexed
+page). 2. Bounded memory. OpenMode.CREATE rewrites the single in-memory directory on every rebuild, so the
+index never holds more than one document per non-blank page (280 here). The old reader is closed after the new
+one is installed. 3. One rebuild, many callers. The cheap check runs under the read lock; only a stale caller
+takes the write lock, and it checks again once it holds it (double-checked locking), so 8 simultaneous callers
+cause one rebuild. 4. Readers are never torn. Searches hold the read lock for the whole search, so a reader
+cannot be closed under them. 5. Missing package_seed20260911_layout () is a state, not a crash. It discards the index and the stamp, so a
+file that reappears unchanged still triggers a rebuild. 6. Failure leaves no half-built state. On error the
+reader and stamp are dropped, the state becomes ERROR, and the next request retries. 7. Blank pages are skipped
+but never renumbered (i + 1 is the original page number)."
+
+**What the tool did (earlier implementation):** The original summary described `SearchIndexManager` with
+`withReader(Function<IndexReader,T>)`. Prompt 6 records a later refactor to
+`read(SearcherAction<T>)`, returning `Optional<T>`; that is the API in the current code. The earlier summary
+reported that all seven locking, staleness, missing-file, failure-recovery, and page-numbering invariants were
+implemented and that `mvn compile` and `mvn test` passed. Those historical command results are not independently
+verified here; see the provenance note above.
+
+---
+
+**Prompt 6 — Review and verify the naming/logical refactor.**
+"few namings have been changed as part of the standard naming and logical changes are done please review and
+verify"
+
+**What the tool did:** Reviewed the refactored `SearchIndexManager`. The current names are
+`SourceStamp(FileVersion ocr, long manifest)` and `read(SearcherAction<T>)` returning `Optional<T>`; the latter
+returns empty when no index is available. The original summary described these changes as consistent and
+reasonable, along with the `files`/`manifests` field names, `indexedFrom` stamp, and descriptive private methods.
+It also reported that the switch and controller constraints were verified and that compile/tests passed; those
+historical command results are not independently verified here.
+`SearcherAction` functional interface, `files`/`manifests` field names, `indexedFrom` for the stamp the index
+was built from, and the descriptive private methods (`refreshFrom`, `discardForMissingpackage_seed20260911_layout ()`, `buildReader`,
+`addPages`, `toDocument`, `discardReader`, `closeQuietly`, `millisSince`). Confirmed the logical changes are
+sound: `read()` returns empty instead of throwing when no index exists; `refresh()` returns
+`IndexRefresh.unchanged` for missing package_seed20260911_layout () (correct, nothing was rebuilt); a `@PreDestroy close()` releases the
+reader and directory; `discardReader()` drops the stamp too (preserving invariant 5); `closeQuietly` swallows
+close errors so releasing a stale reader never masks the real outcome; `rebuild` throws `SearchIndexException`
+after setting ERROR state. Noted the `volatile IndexState` warning is a static-analyzer false positive (all
+writes happen under the write lock). `mvn compile` and `mvn test` pass.
+
+---
+
+**Prompt 7 — Create the three business services.**
+"Using the standing instructions, in package com.example.loansearch.service create three @Service/@Component
+classes. Constructor injection only; methods under 25 lines; no file access (use the repository/manager). 
+1) PackageService(ManifestService manifests, PackageFileRepository files): PackageSummary summary() (pageCount =
+number of pages in the package_seed20260911_layout () file, falling back to manifest.lastPage() when the package_seed20260911_layout () file is missing; comment WHY
+the package_seed20260911_layout () file is the source of truth); PageContent page(int pageNumber) (guard clause FIRST: pageNumber < 1 ->
+throw InvalidRequestException('page must be >= 1') before touching the manifest or any file; return
+PageContent(pageNumber, text) only if the page exists AND its text is not blank; otherwise
+PageContent.unavailable(pageNumber)); Path pdf() (resolve manifest.pdfFile(); if files.findFile(...) is empty
+throw ResourceNotFoundException('The original PDF is not available') - never put the file path in the message).
+2) SnippetExtractor (@Component) with String extract(String pageText, String query): constants
+SNIPPET_LENGTH=220, LEAD_CHARACTERS=90, ELLIPSIS='…'; normalise the page text (collapse whitespace, trim); find
+the earliest position where a search term occurs case-insensitively (terms derived by replacing + - ! ( ) { } [ ]
+^ " ~ * ? : \ with spaces, split on whitespace, drop empties and upper-case AND/OR/NOT, lower-cased); use the
+FIRST term (in query order) that is actually present, else position 0; start = max(0, position - 90); end =
+min(length, start + 220); result = ('…' if start > 0) + substring + ('…' if end < length); empty text -> empty
+string. Comment WHY quotes and operators must not hide the term. 
+3) SearchService(SearchIndexManager index,
+SearchQueryParser queryParser, SnippetExtractor snippets): constants MAX_RESULT_WINDOW=10_000,
+SCORE_PRECISION=1000.0; SearchResult search(String query, int page, int size) (start a nanoTime clock;
+IndexRefresh refresh = index.refresh(); return index.read(searcher -> execute(...)) or, if empty,
+SearchResult.withoutIndex(...)); execute(...) parses the query (parseMs), then counts and searches
+(resultWindow = min(MAX_RESULT_WINDOW, max(1, (page + 1) * size)) in LONG arithmetic so a huge page number
+cannot overflow - comment WHY; slice from/to in long arithmetic; read each hit's stored fields with
+searcher.storedFields() (not deprecated searcher.doc); Hit = page (Integer.parseInt of IndexFields.PAGE),
+document id/title/type, version, score = Math.round(score * 1000) / 1000.0, snippet = snippets.extract(CONTENT,
+query)); timings: indexBuildMs = refresh.buildMillisForThisCall(), parseMs, searchMs, totalMs = ms since the
+clock started (so a cold search includes the index build); IndexState status() returns index.state()."
+
+**What the tool did:** Created `service.PackageService` (`@Service`) with `summary()` (pageCount from the package_seed20260911_layout ()
+file as the source of truth, falling back to `manifest.lastPage()`), `page(int)` (guard clause first throwing
+`InvalidRequestException` for page < 1 before touching the manifest or any file, returning
+`PageContent.unavailable` for missing/out-of-range/blank pages), and `pdf()` (throws
+`ResourceNotFoundException` with no file path in the message). Created `service.SnippetExtractor` (`@Component`)
+with the three constants, whitespace normalisation, term derivation that strips query punctuation and
+operators, and a snippet anchored on the first present term (falling back to position 0), with the required
+comment about quotes/operators. Created `service.SearchService` (`@Service`) with `search()` (nanoTime clock,
+`index.refresh()`, `index.read(...)` with `SearchResult.withoutIndex` fallback), `execute()` (timed parse and
+search, `resultWindow` in long arithmetic with the overflow comment, slicing in long arithmetic, hits read via
+`searcher.storedFields()` with score rounded to 3 decimals and snippets), and `status()`. `mvn compile` and
+`mvn test` pass.
+
+---
+
+**Prompt 8 — Verify three correctness claims.**
+"please check PackageService.page rejects < 1 before calling manifests.get(); SnippetExtractor uses the first
+term that is present; SearchService never reads the file system."
+
+**What the tool did:** Verified all three claims against the actual code. (1) In `PackageService.page`, the
+`if (pageNumber < 1) throw ...` guard is the first statement, so `manifests.get()` is only reached for
+pageNumber >= 1. (2) In `SnippetExtractor.firstTermPosition`, the loop iterates terms in query order and
+returns the position of the first term actually present in the text, falling back to 0 only when none is
+present. (3) `SearchService` has no `java.nio.file`/`Files`/`Path`/`PackageFileRepository` imports; all file
+access is delegated to `index.refresh()` / `index.read(...)`.
+
+---
+
+**Prompt 9 — Create the HTTP layer.**
+"Using the standing instructions, create the HTTP layer. The controller contains NO business logic and NO file
+access; it only routes, validates (@Valid) and maps to DTO records. Package com.example.loansearch.api[.dto].
+DTO records in api.dto, each with a static factory from(...) doing the mapping: DocumentResponse(String id,
+String title, String type, int startPage, int endPage, String version, String status) from(DocumentEntry);
+PackageResponse(...) from(PackageSummary); PageResponse(int page, boolean available, String text)
+from(PageContent) [page = content.number()]; IndexStatusResponse(IndexStatus status, @JsonInclude(NON_EMPTY)
+String detail, long indexedPages, long indexBuildMs, String memoryBound) from(IndexState) with the memoryBound
+text exactly 'In-memory Lucene index holds at most one stored document per non-empty package_seed20260911_layout () page; it is rebuilt
+atomically when the package_seed20260911_layout () file or manifest changes.'; SearchResponse(String query, int totalHits, int page, int
+size, List<Hit> results, IndexStatus status, Timings timings) with nested records Hit(...) and Timings(...)
+from(SearchResult) (the JSON field is 'results', not 'hits': the UI reads it). PackageController
+(@RestController, @RequestMapping('/api')), constructor-injected PackageService and SearchService: GET
+/package; GET /search (@Valid SearchRequest); GET /page/{page}; GET /status; GET /package/pdf (ResponseEntity<Resource>,
+200, application/pdf, Content-Disposition inline filename 'loan-package.pdf', body new FileSystemResource(
+packages.pdf())). ApiExceptionHandler (@RestControllerAdvice, extends ResponseEntityExceptionHandler so Spring's
+own 400/404/405 errors use the same format). Every failure is an RFC 7807 ProblemDetail: @ExceptionHandler(
+LoanSearchException.class) using a pattern-matching switch over the sealed type with NO default branch
+(ResourceNotFoundException -> 404 'Resource not found'; InvalidRequestException -> 400 'Invalid request';
+InvalidSearchQueryException -> 400 'Invalid search query'; ManifestException -> 503 'Package manifest
+unavailable' (also log.error); SearchIndexException -> 503 'Search index unavailable' (also log.error)); detail
+= the exception's message. @ExceptionHandler(Exception.class) -> log.error('Unexpected error', e); 500 'Internal
+server error', detail EXACTLY 'An unexpected error occurred.' (never echo the exception message; comment WHY).
+Override handleMethodArgumentNotValid(...): 400 'Validation failed', detail = all violation messages joined
+with '; ' (or 'Request validation failed' if no field errors), plus a property 'errors' = list of a public
+nested record FieldViolation(String field, String message). Handler methods are public so they can be
+unit-tested directly."
+
+**What the tool did:** Created five DTO records in `api.dto` (`DocumentResponse`, `PackageResponse`,
+`PageResponse`, `IndexStatusResponse` with the exact `MEMORY_BOUND` constant and `@JsonInclude(NON_EMPTY)`
+detail, and `SearchResponse` with nested `Hit`/`Timings` records and the JSON field named `results`). Created
+`api.PackageController` (`@RestController @RequestMapping("/api")`) with the five endpoints, including the PDF
+download returning a `ResponseEntity<Resource>` with `application/pdf`, inline `Content-Disposition` filename
+`loan-package.pdf`, and a `FileSystemResource`. Created `api.ApiExceptionHandler` (`@RestControllerAdvice`
+extending `ResponseEntityExceptionHandler`) mapping every failure to an RFC 7807 `ProblemDetail`: an
+exhaustive pattern-matching `switch` over the sealed `LoanSearchException` with no default branch (404/400/400/
+503/503 with the exact titles, logging for the two 503 cases), a 500 handler with the fixed detail string
+"An unexpected error occurred." (never echoing the message, with a comment explaining why), and an overridden
+`handleMethodArgumentNotValid` producing 400 "Validation failed" with violations joined by "; " and an
+`errors` property of `FieldViolation` records. Fixed the Spring 6.1 override signature to use `HttpStatusCode`
+instead of `HttpStatus`. `mvn compile` and `mvn test` pass.
+
+---
+
+**Prompt 10 — Verify the exception handler and controller constraints.**
+"please review the switch has no default; the 500 branch never leaks getMessage(); the controller has no ifs
+about business rules."
+
+**What the tool did:** Verified all three against the code. (1) The `switch` in `handleDomainException` has
+exactly five case arms (one per permitted subtype of the sealed type) and no default branch; because the type
+is sealed and the switch is exhaustive, the compiler enforces that every subtype is handled. (2)
+`handleUnexpected` passes a fixed string "An unexpected error occurred." to the ProblemDetail and never uses
+`exception.getMessage()` in the response — the message is only passed to `log.error` for server-side
+diagnostics. (3) `PackageController` has no `if` statements, conditionals, or business-rule checks; every
+method is a single expression that routes to a service and maps the result to a DTO, with validation delegated
+to `@Valid` and business rules living in the services.
+
+---
+
+**Prompt 11 — Create the AI-usage log.**
+"create a folder log.txt and add all the prompts used in this session into the file, also do provide a short
+summary of what output was added"
+
+**Wording correction:** The original request says “folder,” but `log.txt` is a file.
+
+**What the tool did:** This is a regular text file, not a folder. It records 11 prompts and summarizes the
+reported outputs: package analysis and manifest drafting; application layers, search/indexing and API
+implementation; and code reviews and verification. Corrections above distinguish the current workspace from
+historical summaries. The current manifest has 40 documents, and the current test suite passed 212 tests on
+2026-12-07. Original build logs were not included, so prior compile/test claims remain self-reported.

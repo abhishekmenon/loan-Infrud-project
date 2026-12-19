@@ -1,0 +1,370 @@
+{
+  "packageId": "sample-loan-1234567890",
+  "loanNumber": "1234567890",
+  "borrower": "John Doe",
+  "lender": "ABC Mortgage Company",
+  "ocrFile": "data/package_seed20260911_layout ().txt",
+  "pdfFile": "data/loan-package.pdf",
+  "documents": [
+    {
+      "id": "urla-v1",
+      "title": "Uniform Residential Loan Application",
+      "type": "Application",
+      "startPage": 1,
+      "endPage": 9,
+      "version": "1.0",
+      "status": "Original"
+    },
+    {
+      "id": "urla-v2",
+      "title": "Uniform Residential Loan Application \u2014 Lender Loan Information and duplicate application",
+      "type": "Application",
+      "startPage": 10,
+      "endPage": 18,
+      "version": "2.0",
+      "status": "Updated copy"
+    },
+    {
+      "id": "partial-payment",
+      "title": "Partial Payment and Suspense Account Policy",
+      "type": "Policy",
+      "startPage": 19,
+      "endPage": 22,
+      "version": "2.3",
+      "status": "Current"
+    },
+    {
+      "id": "underwriting-summary",
+      "title": "Uniform Underwriting and Transmittal Summary",
+      "type": "Underwriting",
+      "startPage": 23,
+      "endPage": 23,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "originator-licensing",
+      "title": "Notice of Originator Licensing and Registration Status",
+      "type": "Disclosure",
+      "startPage": 24,
+      "endPage": 26,
+      "version": "3.6",
+      "status": "Current"
+    },
+    {
+      "id": "paystubs",
+      "title": "Earnings Statements",
+      "type": "Income Verification",
+      "startPage": 27,
+      "endPage": 38,
+      "version": "2024",
+      "status": "Supporting"
+    },
+    {
+      "id": "property-tax-notice",
+      "title": "Notice Concerning Property Taxes and Hazard Insurance",
+      "type": "Notice",
+      "startPage": 39,
+      "endPage": 43,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "hmda",
+      "title": "HMDA Data Collection Notice",
+      "type": "Disclosure",
+      "startPage": 44,
+      "endPage": 47,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "employment-verification",
+      "title": "Verification of Employment",
+      "type": "Income Verification",
+      "startPage": 48,
+      "endPage": 49,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "online-account-terms",
+      "title": "Terms of Use for Online Account Services",
+      "type": "Agreement",
+      "startPage": 50,
+      "endPage": 52,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "verification-worksheet",
+      "title": "Loan Processing and Quality Control Verification",
+      "type": "Verification",
+      "startPage": 53,
+      "endPage": 53,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "servicing-error",
+      "title": "Servicing Error Resolution Rights and Procedures",
+      "type": "Disclosure",
+      "startPage": 54,
+      "endPage": 56,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "tax-returns",
+      "title": "U.S. Individual Income Tax Returns",
+      "type": "Tax",
+      "startPage": 57,
+      "endPage": 60,
+      "version": "2022\u20132023",
+      "status": "Supporting"
+    },
+    {
+      "id": "hazard-insurance",
+      "title": "Notice Regarding Hazard Insurance Placement",
+      "type": "Notice",
+      "startPage": 61,
+      "endPage": 68,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "rate-lock",
+      "title": "Interest Rate Lock-In Policy and Agreement Terms",
+      "type": "Agreement",
+      "startPage": 69,
+      "endPage": 75,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "hud-counseling",
+      "title": "Notice Regarding HUD-Approved Counseling Organizations",
+      "type": "Notice",
+      "startPage": 76,
+      "endPage": 88,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "bank-statements",
+      "title": "Bank Statements and Statements of Account",
+      "type": "Asset Verification",
+      "startPage": 89,
+      "endPage": 333,
+      "version": "2024",
+      "status": "Supporting"
+    },
+    {
+      "id": "brokerage-statements",
+      "title": "Brokerage Quarterly Transaction Statements",
+      "type": "Asset Verification",
+      "startPage": 334,
+      "endPage": 357,
+      "version": "2024",
+      "status": "Supporting"
+    },
+    {
+      "id": "privacy-notice",
+      "title": "Privacy Notice",
+      "type": "Disclosure",
+      "startPage": 358,
+      "endPage": 360,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "escrow-disclosure",
+      "title": "Escrow Account Establishment and Annual Analysis Disclosure",
+      "type": "Disclosure",
+      "startPage": 361,
+      "endPage": 370,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "ecoa",
+      "title": "Equal Credit Opportunity Act Applicant Notice",
+      "type": "Disclosure",
+      "startPage": 371,
+      "endPage": 375,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "payoff-statement",
+      "title": "Payoff Statement",
+      "type": "Statement",
+      "startPage": 376,
+      "endPage": 377,
+      "version": "1.0",
+      "status": "Supporting"
+    },
+    {
+      "id": "credit-report",
+      "title": "Merged Credit Report",
+      "type": "Credit",
+      "startPage": 378,
+      "endPage": 385,
+      "version": "1.0",
+      "status": "Confidential"
+    },
+    {
+      "id": "underwriting-findings",
+      "title": "Desktop Underwriter Findings and Verification Messages",
+      "type": "Underwriting",
+      "startPage": 386,
+      "endPage": 403,
+      "version": "Multiple runs",
+      "status": "Supporting"
+    },
+    {
+      "id": "flood-notice",
+      "title": "Notice of Property Located in a Special Flood Hazard Area",
+      "type": "Notice",
+      "startPage": 404,
+      "endPage": 410,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "loan-estimate",
+      "title": "Loan Estimate",
+      "type": "Disclosure",
+      "startPage": 411,
+      "endPage": 419,
+      "version": "Multiple versions",
+      "status": "Superseded copies"
+    },
+    {
+      "id": "credit-score",
+      "title": "Your Credit Score and the Information Used to Obtain It",
+      "type": "Disclosure",
+      "startPage": 420,
+      "endPage": 422,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "closing-disclosures",
+      "title": "Closing Disclosure",
+      "type": "Closing",
+      "startPage": 423,
+      "endPage": 471,
+      "version": "Multiple versions",
+      "status": "Superseded copies"
+    },
+    {
+      "id": "borrower-acknowledgments",
+      "title": "Borrower Acknowledgments and General Disclosures",
+      "type": "Disclosure",
+      "startPage": 472,
+      "endPage": 474,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "appraisal",
+      "title": "Uniform Residential Appraisal Report andAddenda",
+      "type": "Appraisal",
+      "startPage": 475,
+      "endPage": 486,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "payment-posting",
+      "title": "Payment Posting and Suspense Account Notice",
+      "type": "Notice",
+      "startPage": 487,
+      "endPage": 487,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "identity-verification",
+      "title": "Identity Verification Requirements",
+      "type": "Compliance",
+      "startPage": 488,
+      "endPage": 489,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "title-commitment",
+      "title": "Commitment for Title Insurance",
+      "type": "Title",
+      "startPage": 490,
+      "endPage": 499,
+      "version": "2021 ALTA",
+      "status": "Current"
+    },
+    {
+      "id": "ucdp",
+      "title": "UCDP Submission Summary Report",
+      "type": "Appraisal",
+      "startPage": 500,
+      "endPage": 501,
+      "version": "24.1",
+      "status": "Current"
+    },
+    {
+      "id": "property-charges",
+      "title": "Borrower Duties for Property Charges",
+      "type": "Notice",
+      "startPage": 502,
+      "endPage": 526,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "qualified-written-request",
+      "title": "Qualified Written Request Procedures",
+      "type": "Servicing",
+      "startPage": 527,
+      "endPage": 542,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "appraisal-delivery",
+      "title": "Appraisal and Written Valuation Delivery Disclosure",
+      "type": "Disclosure",
+      "startPage": 543,
+      "endPage": 545,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "privacy-practices",
+      "title": "Notice of Privacy Practices and Information Sharing",
+      "type": "Disclosure",
+      "startPage": 546,
+      "endPage": 548,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "escrow-terms",
+      "title": "Escrow Account Terms and Annual Analysis Statement",
+      "type": "Statement",
+      "startPage": 549,
+      "endPage": 557,
+      "version": "1.0",
+      "status": "Current"
+    },
+    {
+      "id": "electronic-consent",
+      "title": "Electronic Records and Signatures Disclosure and Consent",
+      "type": "Agreement",
+      "startPage": 558,
+      "endPage": 560,
+      "version": "1.0",
+      "status": "Current"
+    }
+  ]
+}

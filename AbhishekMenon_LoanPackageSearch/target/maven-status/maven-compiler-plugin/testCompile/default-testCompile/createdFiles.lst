@@ -1,0 +1,14 @@
+com\example\loansearch\service\ManifestServiceTest.class
+com\example\loansearch\service\SnippetExtractorTest.class
+com\example\loansearch\api\ApiExceptionHandlerTest.class
+com\example\loansearch\LoanSearchFunctionalTest.class
+com\example\loansearch\service\SearchServiceIntegrationTest.class
+com\example\loansearch\model\PackageManifestTest.class
+com\example\loansearch\service\SearchServiceTest.class
+com\example\loansearch\api\PackageControllerWebTest.class
+com\example\loansearch\index\SearchQueryParserTest.class
+com\example\loansearch\service\ManifestValidatorTest.class
+com\example\loansearch\api\PackageControllerTest.class
+com\example\loansearch\service\PackageServiceTest.class
+com\example\loansearch\index\SearchIndexManagerTest.class
+com\example\loansearch\repository\PackageFileRepositoryTest.class

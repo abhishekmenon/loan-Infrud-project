@@ -1,0 +1,36 @@
+const $=s=>document.querySelector(s);
+let currentPage=1,currentResultPage=0,pageSize=20,lastQuery='',selected=null,total=0,pageCount=560,pdfAvailable=false,docs=[];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Escapes text and wraps query terms in <mark>; splitting the raw text keeps matches from landing inside HTML entities.
+function highlight(raw,query){const terms=[...new Set(query.replace(/["()+*?:!~^]/g,' ').split(/\s+/).filter(t=>t.length>2&&!['and','or','not'].includes(t.toLowerCase())))].sort((a,b)=>b.length-a.length).slice(0,8);if(!terms.length)return esc(raw);const re=new RegExp('('+terms.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');return String(raw??'').split(re).map((p,i)=>i%2?`<mark>${esc(p)}</mark>`:esc(p)).join('')}
+async function api(url){const r=await fetch(url);if(!r.ok){let msg='Request failed ('+r.status+')';try{const j=await r.json();if(j&&(j.detail||j.title))msg=j.detail||j.title}catch(_){}throw new Error(msg)}return r.json()}
+
+async function init(){try{pdfAvailable=(await fetch('/api/package/pdf',{method:'HEAD'})).ok;const p=await api('/api/package');pageCount=p.pageCount||560;docs=p.documents||[];$('#loanMeta').textContent=`${p.lender}  ·  Loan #${p.loanNumber}  ·  ${p.borrower}`;$('#docCount').textContent=p.documents.length+' docs';renderTree(p.documents);const st=await api('/api/status');$('#indexStatus').textContent=st.status==='READY'?`${st.indexedPages} OCR pages indexed`:'Index builds on first search';$('#indexStatus').previousElementSibling.style.background=st.status==='READY'?'#5a9a77':'#d2a44d';}catch(e){$('#indexStatus').textContent='Package configuration error';console.error(e)}}
+
+function renderTree(docs){const groups={};docs.forEach(d=>(groups[d.type]??=[]).push(d));$('#tree').innerHTML=Object.entries(groups).map(([g,items])=>`<div class="tree-group"><div class="group-name">${esc(g)}</div>${items.map(d=>`<div class="tree-item" data-id="${esc(d.id)}" data-start="${d.startPage}" title="${esc(d.title)}"><span class="file">▤</span><div>${esc(d.title)}<span class="version">v${esc(d.version)} · ${d.status==='Current'?'Current':esc(d.status)}</span></div><span class="pages">${d.endPage-d.startPage+1}p</span></div>`).join('')}</div>`).join('');document.querySelectorAll('.tree-item').forEach(el=>el.onclick=()=>openPage(+el.dataset.start));}
+
+function findDocForPage(page){return docs.find(d=>page>=d.startPage&&page<=d.endPage)||null}
+
+$('#searchForm').addEventListener('submit',e=>{e.preventDefault();search(0)});
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('#query').value=b.dataset.query;search(0)});
+// Debounced live search: search as the user types, but only after a pause.
+let debounceTimer=null;
+$('#query').addEventListener('input',()=>{clearTimeout(debounceTimer);debounceTimer=setTimeout(()=>{if($('#query').value.trim())search(0)},350)});
+
+async function search(page=0){const q=$('#query').value.trim();if(!q)return;lastQuery=q;currentResultPage=page;$('#results').innerHTML='<div class="empty">Searching loan package…</div>';$('#pagination').innerHTML='';try{const data=await api(`/api/search?q=${encodeURIComponent(q)}&page=${page}&size=${pageSize}`);total=data.totalHits;$('#resultTitle').textContent=`Results for “${q}”`;
+$('#resultCount').textContent=`${total.toLocaleString()} matching pages`;const st=await api('/api/status');$('#indexStatus').textContent=`${st.indexedPages} OCR pages indexed`;$('#indexStatus').previousElementSibling.style.background='#5a9a77';
+const t=data.timings||{};$('#timings').textContent=`Index ${t.indexBuildMs??0}ms · Search ${t.searchMs??0}ms · Total ${t.totalMs??0}ms`;
+if(!data.results.length){$('#results').innerHTML='<div class="empty"><strong>No matches found</strong><span>Try a different term, phrase or Boolean expression.</span></div>';return}
+$('#results').innerHTML=data.results.map((r,i)=>`<article class="result-card" data-page="${r.page}" data-index="${i}" tabindex="0" role="button" aria-label="Open page ${r.page}: ${esc(r.documentTitle)}"><div class="result-top"><span class="doc-type">${esc(r.documentType)} · ${esc(r.version)}</span><span class="page-pill">Page ${r.page}</span></div><h3>${esc(r.documentTitle)}</h3><div class="snippet">${highlight(r.snippet,lastQuery)}</div><div class="score">Relevance score ${r.score}</div></article>`).join('');
+document.querySelectorAll('.result-card').forEach(el=>{const open=()=>{document.querySelectorAll('.result-card').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');selected=+el.dataset.page;openPage(selected)};el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}});renderPagination();}catch(e){$('#results').innerHTML=`<div class="empty"><strong>Search could not be processed</strong><span>${esc(e.message)}</span></div>`}}
+function renderPagination(){const pages=Math.ceil(total/pageSize);if(pages<=1)return;$('#pagination').innerHTML=`<button ${currentResultPage===0?'disabled':''} id="back">Previous</button><span>${currentResultPage+1} / ${pages}</span><button ${currentResultPage+1>=pages?'disabled':''} id="forward">Next</button>`;$('#back')?.addEventListener('click',()=>search(currentResultPage-1));$('#forward')?.addEventListener('click',()=>search(currentResultPage+1));}
+
+async function openPage(n){currentPage=n;$('#viewerTitle').textContent='Page '+n;$('#pageLabel').textContent=`${n} / ${pageCount}`;$('#prevPage').disabled=n<=1;$('#nextPage').disabled=n>=pageCount;
+// Highlight the matching document in the tree and show a breadcrumb.
+const doc=findDocForPage(n);document.querySelectorAll('.tree-item').forEach(el=>el.classList.toggle('active',doc&&el.dataset.id===doc.id));const crumb=$('#viewerBreadcrumb');if(crumb)crumb.textContent=doc?`${doc.type} · ${doc.title}`:'';
+$('#viewerBody').innerHTML='<div class="viewer-placeholder">Loading page…</div>';try{const d=await api('/api/page/'+n);if(!d.available||!String(d.text||'').trim()){$('#viewerBody').innerHTML='<div class="viewer-placeholder"><div class="paper-icon">▤</div><span>No OCR text is available for this page.</span></div>';return}const text=highlight(d.text,lastQuery);$('#viewerBody').innerHTML=(pdfAvailable?`<iframe class="pdf-frame" title="PDF page ${n}" src="/api/package/pdf#page=${n}&view=FitH"></iframe>`:'')+`<div class="ocr-page">${text}</div>`;}catch(e){$('#viewerBody').innerHTML=`<div class="viewer-placeholder"><strong>Could not load this page</strong><span>${esc(e.message)}</span></div>`}}
+
+$('#prevPage').onclick=()=>openPage(currentPage-1);$('#nextPage').onclick=()=>openPage(currentPage+1);
+// Keyboard navigation: arrows for prev/next page, Esc to clear the query.
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key==='ArrowLeft'){if(currentPage>1)openPage(currentPage-1)}else if(e.key==='ArrowRight'){if(currentPage<pageCount)openPage(currentPage+1)}else if(e.key==='Escape'){$('#query').value='';$('#query').focus()}});
+init();

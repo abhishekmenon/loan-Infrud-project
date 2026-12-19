@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loan Package Search</title><link rel="stylesheet" href="/styles.css"></head>
+<body><header><div class="brand"><div class="logo">LP</div><div><strong>Loan Package Search</strong><small>Mortgage review workspace</small></div></div><div class="loan-meta" id="loanMeta">Loading package…</div></header>
+<main>
+  <aside class="sidebar"><div class="side-head"><span>PACKAGE CONTENTS</span><span id="docCount">—</span></div><div id="tree" class="tree"><div class="muted">Loading documents…</div></div><div class="side-foot"><span class="dot"></span><span id="indexStatus">Preparing search index…</span></div></aside>
+  <section class="workspace"><div class="search-panel"><div class="eyebrow">FULL-TEXT SEARCH</div><h1>Find anything in this loan package</h1><p>Search across every available package_seed20260911_layout () page. Use quotes for phrases, AND / OR / NOT, and * for wildcards.</p>
+    <form id="searchForm"><div class="searchbar"><span class="search-icon">⌕</span><input id="query" autocomplete="off" placeholder='Try: "cash to close" OR escrow' aria-label="Search loan package"><button type="submit">Search</button></div></form>
+    <div class="examples"><span>Try:</span><button class="chip" data-query='"cash to close"'>“cash to close”</button><button class="chip" data-query='escrow AND annual'>escrow AND annual</button><button class="chip" data-query='sign*'>sign*</button><button class="chip" data-query='appraisal OR valuation'>appraisal OR valuation</button></div>
+  </div>
+  <div class="results-head"><div><strong id="resultTitle">Search results</strong><span id="resultCount">Enter a query to begin</span></div><span id="timings" class="timings"></span></div>
+  <div class="content-grid"><section class="results" id="results"><div class="empty"><div class="empty-icon">⌕</div><strong>Search your loan package</strong><span>Results will show the document, exact page and a text preview.</span></div></section>
+  <section class="viewer"><div class="viewer-head"><div><span class="eyebrow">PAGE VIEWER</span><strong id="viewerTitle">Select a result</strong></div><div class="page-nav"><button id="prevPage" disabled>‹</button><span id="pageLabel">—</span><button id="nextPage" disabled>›</button></div></div><div id="viewerBody" class="viewer-body"><div class="viewer-placeholder"><div class="paper-icon">▤</div><span>Choose a search result to open its page.</span></div></div></section></div>
+  <div class="pagination" id="pagination"></div>
+  </section>
+</main><script src="/app.js"></script></body></html>

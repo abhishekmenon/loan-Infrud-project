@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PackageService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-package-search</a> &gt; <a href="index.source.html" class="el_package">com.example.loansearch.service</a> &gt; <span class="el_source">PackageService.java</span></div><h1>PackageService.java</h1><pre class="source lang-java linenums">package com.example.loansearch.service;
+
+import com.example.loansearch.exception.InvalidRequestException;
+import com.example.loansearch.exception.ResourceNotFoundException;
+import com.example.loansearch.model.PackageManifest;
+import com.example.loansearch.repository.PackageFileRepository;
+import org.springframework.stereotype.Service;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+
+/** Business logic for browsing the loan package: its summary, individual OCR pages, and the original PDF. */
+@Service
+public class PackageService {
+
+    private static final int FIRST_PAGE = 1;
+
+    private final ManifestService manifests;
+    private final PackageFileRepository files;
+
+<span class="fc" id="L22">    public PackageService(ManifestService manifests, PackageFileRepository files) {</span>
+<span class="fc" id="L23">        this.manifests = manifests;</span>
+<span class="fc" id="L24">        this.files = files;</span>
+<span class="fc" id="L25">    }</span>
+
+    public PackageSummary summary() {
+<span class="fc" id="L28">        PackageManifest manifest = manifests.get();</span>
+        // The OCR file is the source of truth for the page count; the manifest only fills in when it is missing.
+<span class="fc" id="L30">        int pageCount = pagesOf(manifest).map(List::size).orElseGet(manifest::lastPage);</span>
+<span class="fc" id="L31">        return new PackageSummary(manifest.packageId(), manifest.loanNumber(), manifest.borrower(),</span>
+<span class="fc" id="L32">                manifest.lender(), pageCount, manifest.documents());</span>
+    }
+
+    public PageContent page(int pageNumber) {
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (pageNumber &lt; FIRST_PAGE) {</span>
+<span class="fc" id="L37">            throw new InvalidRequestException(&quot;page must be &gt;= &quot; + FIRST_PAGE);</span>
+        }
+<span class="fc" id="L39">        return pagesOf(manifests.get())</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">                .filter(pages -&gt; pageNumber &lt;= pages.size())</span>
+<span class="fc" id="L41">                .map(pages -&gt; pages.get(pageNumber - 1))</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">                .filter(text -&gt; !text.isBlank())</span>
+<span class="fc" id="L43">                .map(text -&gt; new PageContent(pageNumber, text))</span>
+<span class="fc" id="L44">                .orElseGet(() -&gt; PageContent.unavailable(pageNumber));</span>
+    }
+
+    public Path pdf() {
+<span class="fc" id="L48">        Path pdf = manifests.resolve(manifests.get().pdfFile());</span>
+<span class="fc" id="L49">        return files.findFile(pdf)</span>
+<span class="fc" id="L50">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;The original PDF is not available&quot;));</span>
+    }
+
+    private Optional&lt;List&lt;String&gt;&gt; pagesOf(PackageManifest manifest) {
+<span class="fc" id="L54">        return files.readOcrPages(manifests.resolve(manifest.ocrFile()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
